@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Lembretes Escolares</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet"/>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      background: url('https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1600&q=80') no-repeat center center fixed;
+      background-size: cover;
+      color: #333;
+    }
+
+    h1 {
+      margin-top: 2rem;
+      font-weight: 600;
+      text-align: center;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    form {
+      background: rgba(255, 255, 255, 0.92);
+      padding: 1.5rem 2rem;
+      border-radius: 15px;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+      max-width: 500px;
+      width: 90%;
+      margin: 2rem auto;
+      backdrop-filter: blur(8px);
+      animation: fadeIn 0.8s ease-in-out;
+    }
+
+    input, textarea, button {
+      width: 100%;
+      padding: 0.9rem;
+      margin: 0.6rem 0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #007BFF;
+      outline: none;
+      box-shadow: 0 0 5px rgba(0, 123, 255, 0.4);
+    }
+
+    button {
+      background: linear-gradient(135deg, #007BFF, #4facfe);
+      color: white;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    #atividades-list {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 90%;
+      max-width: 600px;
+      margin-bottom: 3rem;
+    }
+
+    .atividade {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 1.2rem;
+      margin: 0.8rem 0;
+      border-radius: 12px;
+      width: 100%;
+      box-shadow: 0 3px 15px rgba(0,0,0,0.15);
+      position: relative;
+      animation: fadeInUp 0.6s ease;
+    }
+
+    .atividade h3 { margin: 0; color: #333; }
+
+    .data {
+      color: #666;
+      font-size: 0.9em;
+      margin-top: 0.3rem;
+    }
+
+    .btn-excluir {
+      background-color: #e74c3c;
+      color: white;
+      border: none;
+      padding: 0.5rem 0.8rem;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1rem;
+      position: absolute;
+      top: 50%;
+      right: 15px;
+      transform: translateY(-50%);
+      transition: background 0.3s ease, transform 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 38px;
+      width: 38px;
+    }
+
+    .btn-excluir:hover {
+      background-color: #c0392b;
+      transform: translateY(-50%) scale(1.1);
+    }
+
+    .aviso {
+      font-weight: bold;
+      margin-top: 0.5rem;
+      border-radius: 6px;
+      padding: 0.4rem 0.6rem;
+      text-align: center;
+      color: white;
+      width: fit-content;
+    }
+
+    .aviso.proximo { background: #f1c40f; color: #333; }
+    .aviso.vencido { background: #e74c3c; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <h1>📚 Lembretes Escolares</h1>
+
+  <form id="atividade-form">
+    <input type="text" id="nome-aluno" placeholder="Nome do Aluno" required />
+    <input type="email" id="email-aluno" placeholder="Email do Aluno" required />
+    <input type="text" id="titulo" placeholder="Título da Atividade" required />
+    <textarea id="descricao" placeholder="Descrição da Atividade"></textarea>
+    <input type="date" id="data-entrega" required />
+    <button type="submit">Cadastrar Atividade</button>
+  </form>
+
+  <div id="atividades-list"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://eystxtmyncoiymneswfb.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5c3R4dG15bmNvaXltbmVzd2ZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA2MTM0MzcsImV4cCI6MjA3NjE4OTQzN30.8mRStXLNLWQzHTLjbcjH6WSGtvPVAlGW6f9MGwOAJ9M';
+
+    const headers = {
+      'apikey': SUPABASE_KEY,
+      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json'
+    };
+
+    const form = document.getElementById('atividade-form');
+    const atividadesList = document.getElementById('atividades-list');
+
+    async function buscarOuCriarAluno(nome, email) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/alunos?email=eq.${email}`, { headers });
+      const data = await res.json();
+
+      if (data.length > 0) return data[0].id;
+      const resPost = await fetch(`${SUPABASE_URL}/rest/v1/alunos`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ nome, email, senha_hash: 'hash_falso' })
+      });
+      const dataPost = await resPost.json();
+      return dataPost[0].id;
+    }
+
+    async function cadastrarAtividade(event) {
+      event.preventDefault();
+
+      const nome = document.getElementById('nome-aluno').value;
+      const email = document.getElementById('email-aluno').value;
+      const titulo = document.getElementById('titulo').value;
+      const descricao = document.getElementById('descricao').value;
+      const dataEntrega = document.getElementById('data-entrega').value;
+
+      const alunoId = await buscarOuCriarAluno(nome, email);
+
+      await fetch(`${SUPABASE_URL}/rest/v1/atividades`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ id_aluno: alunoId, titulo, descricao, data_entrega: dataEntrega })
+      });
+
+      form.reset();
+      carregarAtividades();
+    }
+
+    async function excluirAtividade(id) {
+      const confirmar = confirm('Tem certeza que deseja excluir este lembrete?');
+      if (!confirmar) return;
+
+      await fetch(`${SUPABASE_URL}/rest/v1/atividades?id=eq.${id}`, {
+        method: 'DELETE',
+        headers
+      });
+
+      carregarAtividades();
+    }
+
+    function gerarAviso(dataEntrega) {
+      const hoje = new Date();
+      const data = new Date(dataEntrega);
+      const diffDias = Math.ceil((data - hoje) / (1000 * 60 * 60 * 24));
+
+      if (diffDias < 0) return `<div class="aviso vencido">❌ Prazo vencido!</div>`;
+      if (diffDias <= 2) return `<div class="aviso proximo">⚠️ Prazo próximo!</div>`;
+      return '';
+    }
+
+    async function carregarAtividades() {
+      atividadesList.innerHTML = '';
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/atividades?select=*,alunos(nome,email)&order=data_entrega.asc`, { headers });
+      const atividades = await res.json();
+
+      atividades.forEach(at => {
+        const div = document.createElement('div');
+        div.className = 'atividade';
+        const aviso = gerarAviso(at.data_entrega);
+
+        div.innerHTML = `
+          <button class="btn-excluir" onclick="excluirAtividade('${at.id}')">🗑️</button>
+          <h3>${at.titulo}</h3>
+          <p>${at.descricao || ''}</p>
+          <p class="data">📅 Entrega: ${new Date(at.data_entrega).toLocaleDateString()}</p>
+          <p class="data">👤 ${at.alunos?.nome || 'Desconhecido'} (${at.alunos?.email || ''})</p>
+          ${aviso}
+        `;
+        atividadesList.appendChild(div);
+      });
+    }
+
+    form.addEventListener('submit', cadastrarAtividade);
+    carregarAtividades();
+  </script>
+</body>
+</html>
